@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% block title %}个人设置{% endblock %}
+{% block content %}
+  <header class="page-head">
+    <h1>个人设置</h1>
+    <p class="page-sub">账号信息、页面色调，以及你写过的文章。</p>
+  </header>
+
+  <div class="settings-stack">
+    <section class="settings-card">
+      <h2>账号</h2>
+      <dl class="settings-list">
+        <div><dt>用户名</dt><dd>{{ user.username }}</dd></div>
+        <div><dt>加入时间</dt><dd>{{ user.date_joined|date:'Y年n月j日' }}</dd></div>
+        <div><dt>已发布文章</dt><dd>{{ user.blog_posts.count }} 篇</dd></div>
+      </dl>
+    </section>
+
+    <section class="settings-card">
+      <h2>外观</h2>
+      <p class="settings-hint">选一个顺眼的色调，会记在这台浏览器上，下次打开保持。</p>
+      <div class="theme-switch theme-switch-left" role="group" aria-label="页面色调">
+        <button type="button" class="theme-chip" data-theme-set="warm" aria-pressed="true">暖白</button>
+        <button type="button" class="theme-chip" data-theme-set="cool" aria-pressed="false">冷白</button>
+        <button type="button" class="theme-chip" data-theme-set="blue" aria-pressed="false">淡蓝</button>
+        <button type="button" class="theme-chip" data-theme-set="dark" aria-pressed="false">夜间</button>
+      </div>
+    </section>
+
+    <section class="settings-card">
+      <h2>我的文章</h2>
+      {% if my_posts %}
+        <ul class="settings-posts">
+          {% for post in my_posts %}
+            <li>
+              <a href="{{ post.get_absolute_url }}">{{ post.title }}</a>
+              <span>{{ post.date_added|date:'Y年n月j日' }}</span>
+              <a class="settings-edit" href="{% url 'blogs:post_edit' post.pk %}">编辑</a>
+            </li>
+          {% endfor %}
+        </ul>
+        <p class="settings-hint settings-hint-foot">最多显示最近 10 篇。<a href="{% url 'blogs:post_new' %}">写新文章</a></p>
+      {% else %}
+        <p class="settings-hint">还没有写过文章，<a href="{% url 'blogs:post_new' %}">写第一篇</a>。</p>
+      {% endif %}
+    </section>
+  </div>
+{% endblock %}

@@ -27,7 +27,7 @@
         <li><a href="{% url 'blogs:projects' %}"{% if request.resolver_match.url_name == 'projects' %} aria-current="page"{% endif %}>项目</a></li>
         <li><a href="{% url 'blogs:post_new' %}"{% if request.resolver_match.url_name == 'post_new' %} aria-current="page"{% endif %}>写文章</a></li>
         {% if request.user.is_authenticated %}
-          <li class="nav-user">{{ request.user.username }}</li>
+          <li><a href="{% url 'settings' %}" title="个人设置">{{ request.user.username }}</a></li>
           <li>
             <form class="logout-form" method="post" action="{% url 'logout' %}">
               {% csrf_token %}
@@ -36,6 +36,7 @@
           </li>
         {% else %}
           <li><a href="{% url 'login' %}">登录</a></li>
+          <li><a href="{% url 'register' %}">注册</a></li>
         {% endif %}
       </ul>
     </nav>
@@ -58,13 +59,6 @@
   <footer class="site-footer">
     <div class="container footer-inner">
       <span>{{ profile.tagline }}</span>
-      <div class="theme-switch" role="group" aria-label="页面色调">
-        <span class="theme-switch-label">色调</span>
-        <button type="button" class="theme-chip" data-theme-set="warm" aria-pressed="true">暖白</button>
-        <button type="button" class="theme-chip" data-theme-set="cool" aria-pressed="false">冷白</button>
-        <button type="button" class="theme-chip" data-theme-set="blue" aria-pressed="false">淡蓝</button>
-        <button type="button" class="theme-chip" data-theme-set="dark" aria-pressed="false">夜间</button>
-      </div>
     </div>
   </footer>
 

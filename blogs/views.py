@@ -1,9 +1,11 @@
 from django.contrib import messages
+from django.contrib.auth import login
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
-from django.shortcuts import render
-from django.views.generic import CreateView, DetailView, ListView, UpdateView
+from django.shortcuts import redirect, render
+from django.urls import reverse_lazy
+from django.views.generic import CreateView, DetailView, ListView, TemplateView, UpdateView
 
-from .forms import BlogPostForm
+from .forms import BlogPostForm, SignUpForm
 from .models import BlogPost, Project
 
 
@@ -81,6 +83,36 @@ class PostUpdateView(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
     def form_valid(self, form):
         messages.success(self.request, '修改已保存。')
         return super().form_valid(form)
+
+
+class RegisterView(CreateView):
+    """注册：建完账号直接登录，不用再输一遍。"""
+
+    form_class = SignUpForm
+    template_name = 'registration/register.html'
+    success_url = reverse_lazy('blogs:home')
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated:
+            return redirect('blogs:home')
+        return super().dispatch(request, *args, **kwargs)
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        login(self.request, self.object)
+        messages.success(self.request, '注册成功，已经用新账号登录。')
+        return response
+
+
+class SettingsView(LoginRequiredMixin, TemplateView):
+    """个人设置：账号信息、页面色调、我写过的文章。"""
+
+    template_name = 'blogs/settings.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['my_posts'] = self.request.user.blog_posts.all()[:10]
+        return context
 
 
 class ProjectListView(ListView):

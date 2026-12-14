@@ -84,6 +84,64 @@ class BlogAccessTests(TestCase):
         self.assertEqual(self.post.title, '周末的整理')
 
 
+class AccountFlowTests(TestCase):
+    """注册与个人设置：注册即登录，设置页只有本人能进。"""
+
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.mina = User.objects.create_user('mina', password='pw-mina-2026')
+        cls.kai = User.objects.create_user('kai', password='pw-kai-2026')
+        BlogPost.objects.create(title='我的第一篇', text='正文。', owner=cls.mina)
+        BlogPost.objects.create(title='别人的文章', text='正文。', owner=cls.kai)
+
+    def test_guest_can_open_register_page(self):
+        response = self.client.get(reverse('register'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '注册并登录')
+
+    def test_register_creates_account_and_signs_in(self):
+        response = self.client.post(reverse('register'), {
+            'username': 'newcomer',
+            'password1': 'blogpass-2026',
+            'password2': 'blogpass-2026',
+        })
+        self.assertRedirects(response, reverse('blogs:home'))
+        created = get_user_model().objects.get(username='newcomer')
+        self.assertEqual(int(self.client.session['_auth_user_id']), created.pk)
+
+    def test_register_rejects_duplicate_username(self):
+        response = self.client.post(reverse('register'), {
+            'username': 'mina',
+            'password1': 'blogpass-2026',
+            'password2': 'blogpass-2026',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(get_user_model().objects.filter(username='mina').count(), 1)
+
+    def test_new_account_still_cannot_edit_others_post(self):
+        User = get_user_model()
+        newcomer = User.objects.create_user('newcomer2', password='pw-newcomer-2026')
+        self.client.force_login(newcomer)
+        post = BlogPost.objects.get(title='我的第一篇')
+        self.assertEqual(self.client.get(reverse('blogs:post_edit', args=[post.pk])).status_code, 403)
+
+    def test_settings_requires_sign_in(self):
+        settings_url = reverse('settings')
+        self.assertRedirects(
+            self.client.get(settings_url),
+            '%s?next=%s' % (reverse('login'), settings_url),
+        )
+
+    def test_settings_lists_only_my_posts(self):
+        self.client.force_login(self.mina)
+        response = self.client.get(reverse('settings'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '我的第一篇')
+        self.assertNotContains(response, '别人的文章')
+        self.assertContains(response, 'data-theme-set="warm"')
+
+
 class ProjectShowcaseTests(TestCase):
     @classmethod
     def setUpTestData(cls):

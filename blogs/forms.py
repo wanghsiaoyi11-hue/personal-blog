@@ -1,4 +1,6 @@
 from django import forms
+from django.contrib.auth import get_user_model
+from django.contrib.auth.forms import UserCreationForm
 
 from .models import BlogPost
 
@@ -33,3 +35,17 @@ class BlogPostForm(forms.ModelForm):
         if not text:
             raise forms.ValidationError('正文不能为空。')
         return text
+
+
+class SignUpForm(UserCreationForm):
+    """注册：用户名 + 两次密码；校验与提示直接用 Django 自带的（已随 zh-hans 本地化）。"""
+
+    class Meta(UserCreationForm.Meta):
+        model = get_user_model()
+        fields = ('username',)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['username'].widget.attrs.update({'placeholder': '用户名', 'autofocus': True})
+        self.fields['password1'].widget.attrs.update({'placeholder': '密码'})
+        self.fields['password2'].widget.attrs.update({'placeholder': '再输一次密码'})

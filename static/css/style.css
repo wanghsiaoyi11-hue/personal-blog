@@ -269,7 +269,7 @@ a:hover { color: var(--accent-deep); }
 .nav-links a:hover { color: var(--accent); background: var(--hover-bg); }
 .nav-links a[aria-current='page'] { color: var(--accent); }
 
-.nav-user { color: var(--muted); font-size: 0.92rem; padding: 7px 10px; }
+
 
 .logout-form { display: inline-flex; }
 .logout-form button {
@@ -655,6 +655,40 @@ a:hover { color: var(--accent-deep); }
   font-size: 0.9rem;
 }
 .footer-inner { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+
+/* 个人设置 */
+.settings-stack { display: flex; flex-direction: column; gap: 18px; max-width: 720px; }
+.settings-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 22px 24px;
+  box-shadow: var(--shadow);
+}
+.settings-card h2 { font-size: 1.12rem; margin-bottom: 14px; }
+.settings-hint { color: var(--muted); font-size: 0.9rem; margin: 0 0 12px; }
+.settings-hint-foot { margin: 14px 0 0; font-size: 0.85rem; }
+.settings-list { margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.settings-list > div {
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  border-bottom: 1px dashed var(--line);
+  padding-bottom: 10px;
+}
+.settings-list > div:last-child { border-bottom: 0; padding-bottom: 0; }
+.settings-list dt { color: var(--muted); font-size: 0.9rem; }
+.settings-list dd { margin: 0; }
+.theme-switch.theme-switch-left { justify-content: flex-start; }
+.settings-posts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.settings-posts li { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.settings-posts li span { color: var(--muted); font-size: 0.82rem; }
+.settings-edit { font-size: 0.85rem; }
+
+/* 注册页补充 */
+.auth-alt { color: var(--muted); font-size: 0.88rem; margin: 14px 0 0; text-align: center; }
+.field-help { color: var(--muted); font-size: 0.8rem; margin: 6px 0 0; }
+.field-help ul { margin: 6px 0 0; padding-left: 18px; }
 
 /* 色调开关 */
 .theme-switch { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; justify-content: center; }
