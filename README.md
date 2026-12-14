@@ -91,7 +91,7 @@ python manage.py test -v 2
 
 ## 修改署名
 
-打开 `Blog/settings.py`，改文件末尾的 `SITE_PROFILE`：`name`、`tagline`、`bio`（每段一个字符串）、`focus`、`location`。
+打开 `Blog/settings.py`，改文件末尾的 `SITE_PROFILE`：`name`（站名兼显示名）、`tagline`、`bio`（每段一个字符串）、`focus`，以及可选的 `location`（不填就不显示地点）。
 改完刷新页面即可，不需要改任何模板。
 
 ## 提交清单（PPT 第 5 页）

@@ -10,7 +10,7 @@
     <ul class="focus-list" aria-label="关注方向">
       {% for item in profile.focus %}<li>{{ item }}</li>{% endfor %}
     </ul>
-    <p class="hero-location">{{ profile.location }}</p>
+    {% if profile.location %}<p class="hero-location">{{ profile.location }}</p>{% endif %}
   </section>
 
   <section class="posts-section" aria-labelledby="posts-heading">
