@@ -51,7 +51,7 @@
 
   // 图源开关：现在只用 lolicon，dmoe 先隔离（代码保留，不参与轮换）。
   // 想恢复双源轮换，把这里改成 ['lolicon', 'dmoe'] 即可。
-  var ENABLED_SOURCES = ['lolicon'];
+  var ENABLED_SOURCES = ['dmoe'];
   var active = sources.filter(function (s) { return ENABLED_SOURCES.indexOf(s.name) !== -1; });
   if (!active.length) return;
 

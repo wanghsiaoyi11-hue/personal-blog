@@ -130,6 +130,18 @@ python manage.py test -v 2
 打开 `Blog/settings.py`，改文件末尾的 `SITE_PROFILE`：`name`（站名兼显示名）、`tagline`、`bio`（每段一个字符串）、`focus`，以及可选的 `location`（不填就不显示地点）。
 改完刷新页面即可，不需要改任何模板。
 
+## 部署到 Render（免费，拿 `xxx.onrender.com`）
+
+仓库里已经备好 `render.yaml`（Blueprint）和 `build.sh`：
+
+- 构建：`pip install -r requirements.txt` + `python manage.py collectstatic --noinput`（Whitenoise 托管静态文件，`STORAGES` 用 `CompressedManifestStaticFilesStorage`）；
+- 启动：`python manage.py migrate --noinput && python manage.py seed_demo && gunicorn Blog.wsgi:application --bind 0.0.0.0:$PORT`；
+- 环境变量：`DJANGO_DEBUG=0`、`SECRET_KEY`（Blueprint 里 `generateValue: true` 自动生成）、`PYTHON_VERSION=3.12.7`；`RENDER_EXTERNAL_HOSTNAME` 由 Render 注入，`settings.py` 会自动把它加进 `ALLOWED_HOSTS` 和 `CSRF_TRUSTED_ORIGINS`（并在这种情形下打开 `SECURE_PROXY_SSL_HEADER` 与 Secure Cookie）。
+
+步骤：Render 控制台 → **New +** → **Blueprint** → 选 GitHub 仓库 `personal-blog`（私有仓库需在授权时勾选给它权限）→ Apply。没有 Blueprint 入口就手建 **Web Service**：Runtime 选 Python，Build Command 填 `bash build.sh`，Start Command 抄上面那条，再手动加三个环境变量。
+
+注意：免费实例 15 分钟没人访问会休眠，再次打开要等约 50 秒冷启动；磁盘是临时的，SQLite 数据在重启/重新部署后回到 `seed_demo` 的初始状态（命令是幂等的，每次启动重跑没问题）。
+
 ## 提交清单（PPT 第 5 页）
 
 - [ ] GitHub 仓库：包含 Django 源码、`requirements.txt` 和这份 README

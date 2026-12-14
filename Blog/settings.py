@@ -1,14 +1,23 @@
 """Django settings for the Blog project (Project 3 - personal blog)."""
 
+import os
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = 'django-insecure-=09j_6n()9k)h#b((6_b9$612w&23**_@dnln&6c4ku*!8-gb*'
+# 部署（Render）时用环境变量覆盖；本地不设就保持原来的开发默认值。
+SECRET_KEY = os.environ.get('SECRET_KEY', 'django-insecure-=09j_6n()9k)h#b((6_b9$612w&23**_@dnln&6c4ku*!8-gb*')
 
-DEBUG = True
+DEBUG = os.environ.get('DJANGO_DEBUG', '1') == '1'
 
 ALLOWED_HOSTS = ['127.0.0.1', 'localhost']
+ALLOWED_HOSTS += [h.strip() for h in os.environ.get('ALLOWED_HOSTS', '').split(',') if h.strip()]
+if os.environ.get('RENDER_EXTERNAL_HOSTNAME'):   # Render 自动注入的对外域名
+    ALLOWED_HOSTS.append(os.environ['RENDER_EXTERNAL_HOSTNAME'])
+
+CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.environ.get('CSRF_TRUSTED_ORIGINS', '').split(',') if o.strip()]
+if os.environ.get('RENDER_EXTERNAL_HOSTNAME'):
+    CSRF_TRUSTED_ORIGINS.append('https://' + os.environ['RENDER_EXTERNAL_HOSTNAME'])
 
 
 # Application definition
@@ -25,6 +34,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',   # DEBUG=False 时由它托管静态文件
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -91,12 +101,26 @@ STATIC_URL = 'static/'
 
 STATICFILES_DIRS = [BASE_DIR / 'static']
 
+STATIC_ROOT = BASE_DIR / 'staticfiles'   # collectstatic 的落点，Whitenoise 从这里读
+
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage'},
+}
+
 
 # Authentication redirects
 
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'blogs:home'
 LOGOUT_REDIRECT_URL = 'blogs:home'
+
+
+# 生产环境（Render 上 DJANGO_DEBUG=0）的几个小加固；本地 DEBUG=True 不受影响。
+if not DEBUG and os.environ.get('RENDER_EXTERNAL_HOSTNAME'):
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 
 
 # 站内署名与自我介绍：GitHub 上匿名展示时只改这一段即可。
@@ -111,9 +135,9 @@ SITE_PROFILE = {
 }
 
 
-# 随机背景里 Lolicon 图源的标签过滤，留空 = 不限制（只受 r18=0 与 excludeAI 约束）。
+# 随机背景里 Lolicon 图源的标签过滤，留空 = 不限制。
 # 规则（照 api.lolicon.app/setu/v2 的 tag）：列表里每项之间是 AND（最多 3 项），
 # 同一项里用 | 表示 OR（最多 20 个），不区分大小写。例：
 #   BACKGROUND_TAGS = ['風景']                  # 只要带“風景/背景”类标签的
 #   BACKGROUND_TAGS = ['風景', 'blue_sky|sky']  # 既要有风景，又要有蓝天
-BACKGROUND_TAGS = ['LOLI|loli|Loli|萝莉|蘿莉|ロリ|ろり']
+BACKGROUND_TAGS = ['yuri|百合|ゆり', 'ペタンコ|ぺたんこ|貧乳|微乳|つるぺた|ツルペタ|無乳|ぺったんこ|贫乳|平胸|微乳|ちっぱい|small_breasts|flat_chest']
