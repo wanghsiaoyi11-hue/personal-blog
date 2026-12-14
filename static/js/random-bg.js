@@ -1,7 +1,7 @@
 // 随机背景的图源（实际启用哪些由下面的 ENABLED_SOURCES 决定）：
 //   lolicon —— 服务端 /api/background/ 代取 api.lolicon.app 的图（浏览器直连带 Origin 会被 403）
 //   dmoe    —— 浏览器直接取 https://www.dmoe.cc/random.php 的 JPEG（目前隔离，不参与）
-// 只接受 16:9（约 1920x1080）的图：比例不对就当作没拿到。
+// 只接受横图（宽 > 高）：竖图/方图当作没拿到。显示时上下顶格等比缩放，两侧空出的地方由底色填。
 //
 // 加载策略（让慢图、死图不挡路，也不怕连点）：
 //   1) 失败快判：接口出错 / 图片 onerror / 比例不对 → 立刻判失败，马上抽下一张；
@@ -54,10 +54,6 @@
   var ENABLED_SOURCES = ['lolicon'];
   var active = sources.filter(function (s) { return ENABLED_SOURCES.indexOf(s.name) !== -1; });
   if (!active.length) return;
-
-  // 16:9 的目标比例与容差：1920x1080、2048x1152、1280x720 都落在容差内。
-  var TARGET_RATIO = 16 / 9;
-  var RATIO_TOLERANCE = 0.015;
 
   var cursor = 0;
   var runId = 0;          // 当前轮次代号：只有这一轮的结果才允许上屏
@@ -138,8 +134,8 @@
         probe.onload = function () {
           dropTimer(imgTimer);
           var ratio = probe.naturalHeight ? probe.naturalWidth / probe.naturalHeight : 0;
-          if (Math.abs(ratio - TARGET_RATIO) > RATIO_TOLERANCE) {
-            reject(new Error('ratio ' + ratio.toFixed(3) + ' is not 16:9'));
+          if (!(ratio > 1)) {
+            reject(new Error('ratio ' + ratio.toFixed(3) + ' is not landscape'));
             return;
           }
           resolve(probe.src);

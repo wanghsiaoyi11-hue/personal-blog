@@ -184,7 +184,7 @@ a:hover { color: var(--accent-deep); }
   inset: -8px; /* 略大于视口，避免 blur 在边缘露出透明边 */
   z-index: -1;
   background-position: center;
-  background-size: cover;
+  background-size: auto 100%; /* 上下顶格、宽度按比例；图比屏幕窄时两侧露底色，比屏幕宽时居中裁掉两边 */
   background-repeat: no-repeat;
   filter: blur(4px) saturate(0.9);
   opacity: 0;

@@ -107,9 +107,9 @@ python manage.py test -v 2
 ## 随机背景
 
 - 图源开关在 `static/js/random-bg.js` 顶部的 `ENABLED_SOURCES`，现在是 `['lolicon']`：**只用 Lolicon，dmoe 已隔离**（代码还在 `sources` 里，不参与轮换；想恢复双源轮换改成 `['lolicon', 'dmoe']` 即可，每次加载或点右下角「换一张背景」轮到下一个，失败自动换另一个）。
-  - **Lolicon API**（`https://api.lolicon.app/setu/v2`）：服务端代取，接口是 `GET /api/background/`（`blogs/views.py::random_background`，用 PyPI 的 `lolicon-api` 包，已写进 `requirements.txt`）。浏览器直连带 `Origin` 的请求会被它 403，所以必须走服务端。请求参数：`r18=0`、`excludeAI=true`、`aspectRatio=gte1.777lte1.778`（16:9）、`num=20`、`size=[regular, original]`；拿到一批候选后挑 `width/height` 最接近 1920×1080 的那张，返回它的原图地址（所以多半就是 1920×1080）。
+  - **Lolicon API**（`https://api.lolicon.app/setu/v2`）：服务端代取，接口是 `GET /api/background/`（`blogs/views.py::random_background`，用 PyPI 的 `lolicon-api` 包，已写进 `requirements.txt`）。浏览器直连带 `Origin` 的请求会被它 403，所以必须走服务端。请求参数：`r18=0`、`excludeAI=true`、`aspectRatio=gt1`（横图，宽 > 高）、`num=20`、`size=[regular, original]`；拿到一批候选后缓存成「图池」随机取（见下）。
   - **dmoe**（`https://www.dmoe.cc/random.php`）：浏览器直接取 JPEG，样本基本都是 1920×1080 或 2048×1152。
-- 比例：只接受 **16:9（约 1920×1080）**。Lolicon 那边用 `aspectRatio` 在服务端筛；dmoe 没有比例参数，由浏览器预加载后检查 `naturalWidth / naturalHeight`（容差 ±0.015），不合格就当作这个源失败。显示层是 `position: fixed; inset: -8px; background-size: cover; background-position: center`，所以 1920×1080、1366×768、2560×1440 的屏幕都能铺满；屏幕不是 16:9 时居中裁切，不拉伸。
+- 比例：只接受**横图（宽 > 高）**，不再卡 16:9。Lolicon 那边用 `aspectRatio=gt1` 在服务端筛；dmoe 没有比例参数，由浏览器预加载后检查 `naturalWidth > naturalHeight`，不满足就当作这个源失败。显示层是 `position: fixed; inset: -8px; background-size: auto 100%; background-position: center`：**上下顶格、按比例缩放**——图比屏幕宽就居中裁掉两侧，图比屏幕窄两侧就露出底色（`--bg`）。
 - 标签过滤留了位置：`Blog/settings.py` 的 `BACKGROUND_TAGS`（默认 `[]` 不限制）。规则照 Lolicon 文档：列表项之间是 AND（最多 3 项），同一项里用 `|` 表示 OR，例如 `['風景', 'blue_sky|sky']`；填了之后 `/api/background/` 会带 `tag=` 去取。
 - 内容提醒：Lolicon 只过滤了 `r18=0` 和 `excludeAI`，实际抽到的图仍可能是泳装或擦边题材（测试时就抽到过）。要更干净就用 `BACKGROUND_TAGS` 收窄题材，或者把 `ENABLED_SOURCES` 改回 `['dmoe']` / `['lolicon', 'dmoe']`。
 - 加载策略（`static/js/random-bg.js`）：
@@ -119,8 +119,8 @@ python manage.py test -v 2
   - **连点「换一张背景」**：250 毫秒内的多次点击合并成一次；加载中再点 = 取消当前这一轮重新抽；每轮有独立编号，旧一轮迟到的结果一律丢弃，不会把新图盖掉；
   - **站内跳页不重抽**：抽到的图地址存进 `sessionStorage`（键 `bg-photo`）。点首页 / 项目 / 写文章等链接或前进后退时（`performance.getEntriesByType('navigation')[0].type` 不是 `reload`）直接复用同一张，**0 次接口请求**；只有 F5 刷新、首次打开或点「换一张背景」才重新抽。
   - **429 不再重试**：Lolicon 限流时服务端回 429（`error: rate_limited`），前端收到 `err.fatal` 就停止这一轮，保留当前背景。
-- 服务端图池（`blogs/views.py::random_background`）：Lolicon 实测连发两次就会 429，所以一次 `num=20` 的候选在 Django 缓存里存 15 分钟当「图池」，之后每个请求都从池里取、不再打上游；同时记住最近发过的 8 个 pid，在离 1920×1080 最近的至多 5 张里随机挑，所以不会每次都挑中同一张。宽于 2600px 的原图改发 `regular`（master1200，1200×675，仍是 16:9），省流量也省等待。
-- 注意：`BACKGROUND_TAGS` 会把可用作品缩得很小（例如 `loli|…` 这组在 r18=0、16:9、非 AI 条件下实测只有 5 张），这时无论怎么轮换都只在这几张里转；想图更多就放宽或清空 tag。
+- 服务端图池（`blogs/views.py::random_background`）：Lolicon 实测连发两次就会 429，所以一次 `num=20` 的候选在 Django 缓存里存 15 分钟当「图池」，之后每个请求都从池里取、不再打上游；同时记住最近发过的 8 个 pid，从还没给过的候选里随机挑，挑完一轮才回绕，所以不会每次都挑中同一张。宽于 2600px 的原图改发 `regular`（master1200，比例不变），省流量也省等待。
+- 注意：`BACKGROUND_TAGS` 会把可用作品缩得很小——`loli|…` 这组在 r18=0、非 AI、16:9 下实测只有 5 张；放宽成横图（`gt1`）后同样条件一次能拿到 20 张。另外记住规则是「元素之间是**与**、同一项里用 `|` 是**或**」：想让标签越多越贴合，要写成多个元素（如 `['loli', 'original']`，两样都得有），而不是把同义词都塞进一个 `|` 组里。
 - 加载完成才淡入，盖一层暖色薄纱只当纹理；右下角按钮加载中只是变淡（`.is-loading`），不会被禁用卡死。
 - 调浓淡：`static/css/style.css` 里每套色调各自的 `--veil-top` / `--veil-bottom`，数字越大图越淡（暖白现在 0.6，夜间 0.8/0.88，深色底必须更实，否则图会把底色冲白）。
 - 代价：每次打开页面多下载 0.5–1MB 的图，完全离线时直接跳过。

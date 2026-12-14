@@ -103,19 +103,19 @@ class BackgroundApiTests(TestCase):
 
     @override_settings(BACKGROUND_TAGS=[])
     @patch('blogs.views.lolicon_api.fetch')
-    def test_returns_1080p_candidate_and_passes_expected_params(self, fetch):
+    def test_returns_landscape_candidate_and_passes_expected_params(self, fetch):
         fetch.return_value = {'data': [self._item(1, 1920, 1080)]}
         response = self.client.get(reverse('blogs:random_bg'))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {'ok': True, 'url': 'https://i.pixiv.re/1.jpg', 'width': 1920, 'height': 1080})
-        fetch.assert_called_once_with(num=20, r18=0, size=['regular', 'original'], excludeAI='true', aspectRatio='gte1.777lte1.778')
+        fetch.assert_called_once_with(num=20, r18=0, size=['regular', 'original'], excludeAI='true', aspectRatio='gt1')
 
     @override_settings(BACKGROUND_TAGS=['風景', 'blue_sky|sky'])
     @patch('blogs.views.lolicon_api.fetch')
     def test_tags_from_settings_are_passed_through(self, fetch):
         fetch.return_value = {'data': [self._item(2, 1920, 1080)]}
         self.assertEqual(self.client.get(reverse('blogs:random_bg')).status_code, 200)
-        fetch.assert_called_once_with(tags=['風景', 'blue_sky|sky'], num=20, r18=0, size=['regular', 'original'], excludeAI='true', aspectRatio='gte1.777lte1.778')
+        fetch.assert_called_once_with(tags=['風景', 'blue_sky|sky'], num=20, r18=0, size=['regular', 'original'], excludeAI='true', aspectRatio='gt1')
 
     @patch('blogs.views.lolicon_api.fetch')
     def test_pool_is_cached_so_upstream_is_asked_once(self, fetch):

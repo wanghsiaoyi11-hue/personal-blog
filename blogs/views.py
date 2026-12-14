@@ -125,27 +125,20 @@ class SettingsView(LoginRequiredMixin, TemplateView):
         return context
 
 
-# 背景图统一要 16:9（约 1920x1080）：先用 aspectRatio 筛掉其他比例，再从候选里挑。
-BACKGROUND_SIZE = (1920, 1080)
-BACKGROUND_ASPECT = 'gte1.777lte1.778'   # 16:9，比值四舍五入到三位小数，写法见 Lolicon 文档 aspectRatio
+# 背景图只要横图（宽 > 高）：先用 aspectRatio=gt1 筛掉竖图、方图，再从候选里随机取。
+BACKGROUND_ASPECT = 'gt1'                # 横图（长宽比 > 1），写法见 Lolicon 文档 aspectRatio
 BACKGROUND_POOL_SECONDS = 15 * 60        # 一池候选缓存多久
 BACKGROUND_RECENT_KEEP = 8               # 记住最近发过的几张，尽量不连着重复
 BACKGROUND_MAX_ORIGINAL_WIDTH = 2600     # 原图宽于此的改发 master1200，省流量也省等待
 
 
-def _distance_to_1080p(item):
-    width = item.get('width') or 0
-    height = item.get('height') or 0
-    return abs(width - BACKGROUND_SIZE[0]) + abs(height - BACKGROUND_SIZE[1])
-
-
 def _background_keys(tags):
-    suffix = '|'.join(tags) if tags else 'all'
+    suffix = '%s@%s' % ('|'.join(tags) if tags else 'all', BACKGROUND_ASPECT)
     return 'bg-pool:%s' % suffix, 'bg-recent:%s' % suffix
 
 
 def _normalise_pool(items):
-    """把接口给的候选整理成 {pid, width, height, url}；宽过头的改发 regular（master1200），回来仍是 16:9。"""
+    """把接口给的候选整理成 {pid, width, height, url}；宽过头的改发 regular（master1200），比例不变。"""
     pool = []
     for item in items:
         urls = item.get('urls') or {}
@@ -199,8 +192,7 @@ def random_background(request):
 
     recent = cache.get(recent_key) or []
     fresh = [item for item in pool if item['pid'] not in recent] or pool
-    fresh.sort(key=_distance_to_1080p)
-    pick = random.choice(fresh[:5])   # 在离 1920x1080 最近的前五张里随机挑，不再每次都同一张
+    pick = random.choice(fresh)       # 从还没给过的候选里随机挑，挑完一轮才回绕
     cache.set(recent_key, (recent + [pick['pid']])[-BACKGROUND_RECENT_KEEP:], BACKGROUND_POOL_SECONDS)
 
     return JsonResponse({'ok': True, 'url': pick['url'], 'width': pick['width'], 'height': pick['height']})
