@@ -116,4 +116,4 @@ SITE_PROFILE = {
 # 同一项里用 | 表示 OR（最多 20 个），不区分大小写。例：
 #   BACKGROUND_TAGS = ['風景']                  # 只要带“風景/背景”类标签的
 #   BACKGROUND_TAGS = ['風景', 'blue_sky|sky']  # 既要有风景，又要有蓝天
-BACKGROUND_TAGS = []
+BACKGROUND_TAGS = ['LOLI|loli|Loli|萝莉|蘿莉|ロリ|ろり']

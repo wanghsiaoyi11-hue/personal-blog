@@ -1,7 +1,9 @@
 import logging
+import random
 
 import lolicon_api
 from django.conf import settings
+from django.core.cache import cache
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
@@ -123,9 +125,12 @@ class SettingsView(LoginRequiredMixin, TemplateView):
         return context
 
 
-# 背景图统一要 16:9（约 1920x1080）：先用 aspectRatio 筛掉其他比例，再从一批候选里挑最接近 1920x1080 的那张。
+# 背景图统一要 16:9（约 1920x1080）：先用 aspectRatio 筛掉其他比例，再从候选里挑。
 BACKGROUND_SIZE = (1920, 1080)
 BACKGROUND_ASPECT = 'gte1.777lte1.778'   # 16:9，比值四舍五入到三位小数，写法见 Lolicon 文档 aspectRatio
+BACKGROUND_POOL_SECONDS = 15 * 60        # 一池候选缓存多久
+BACKGROUND_RECENT_KEEP = 8               # 记住最近发过的几张，尽量不连着重复
+BACKGROUND_MAX_ORIGINAL_WIDTH = 2600     # 原图宽于此的改发 master1200，省流量也省等待
 
 
 def _distance_to_1080p(item):
@@ -134,42 +139,75 @@ def _distance_to_1080p(item):
     return abs(width - BACKGROUND_SIZE[0]) + abs(height - BACKGROUND_SIZE[1])
 
 
+def _background_keys(tags):
+    suffix = '|'.join(tags) if tags else 'all'
+    return 'bg-pool:%s' % suffix, 'bg-recent:%s' % suffix
+
+
+def _normalise_pool(items):
+    """把接口给的候选整理成 {pid, width, height, url}；宽过头的改发 regular（master1200），回来仍是 16:9。"""
+    pool = []
+    for item in items:
+        urls = item.get('urls') or {}
+        width, height = item.get('width') or 0, item.get('height') or 0
+        if not width or not height or not item.get('pid'):
+            continue
+        if width <= BACKGROUND_MAX_ORIGINAL_WIDTH and urls.get('original'):
+            url = urls['original']
+        elif urls.get('regular'):
+            url = urls['regular']
+            width, height = 1200, round(1200 * height / width)
+        else:
+            continue
+        pool.append({'pid': item['pid'], 'width': width, 'height': height, 'url': url})
+    return pool
+
+
 @require_GET
 def random_background(request):
-    """随机背景的 Lolicon 图源：服务端代取，因为浏览器直连带 Origin 的请求会被它 403。"""
-    # 标签过滤在 Blog/settings.py 的 BACKGROUND_TAGS 里留了位置，空列表就不传 tag。
+    """随机背景的 Lolicon 图源：服务端代取（浏览器直连带 Origin 的请求会被它 403）。
+
+    Lolicon 限流很紧（实测连发两次就开始 429），所以一次 num=20 的候选放进缓存当「图池」，
+    之后每位访客从池子里换着取；并记住最近发过的 pid，尽量不连着重复。
+    """
     tags = [tag for tag in getattr(settings, 'BACKGROUND_TAGS', []) if tag]
-    params = {
-        'num': 20,
-        'r18': 0,
-        'size': ['regular', 'original'],
-        'excludeAI': 'true',
-        'aspectRatio': BACKGROUND_ASPECT,
-    }
-    if tags:
-        params['tags'] = tags
-    best, url = None, ''
-    try:
-        payload = lolicon_api.fetch(**params) or {}
-        items = [item for item in (payload.get('data') or []) if item.get('urls')]
-        best = min(items, key=_distance_to_1080p) if items else None
-        if best:
-            # 原图地址：选中的正好是 1920x1080 时拿到的就是 1920x1080，其余候选也都在 16:9 上
-            url = best['urls'].get('original') or best['urls'].get('regular') or ''
-    except Exception:
-        logger.warning('Lolicon API 取图失败', exc_info=True)
-        best, url = None, ''
-    if not url:
-        return JsonResponse({'ok': False, 'error': 'lolicon unavailable'}, status=502)
-    data = {'ok': True, 'url': url}
-    if best.get('width') and best.get('height'):
-        data['width'], data['height'] = best['width'], best['height']
-    return JsonResponse(data)
+    pool_key, recent_key = _background_keys(tags)
+    pool = cache.get(pool_key)
+
+    if not pool:
+        params = {
+            'num': 20,
+            'r18': 0,
+            'size': ['regular', 'original'],
+            'excludeAI': 'true',
+            'aspectRatio': BACKGROUND_ASPECT,
+        }
+        if tags:
+            params['tags'] = tags
+        try:
+            payload = lolicon_api.fetch(**params) or {}
+        except Exception as exc:
+            status = getattr(getattr(exc, 'response', None), 'status_code', None)
+            logger.warning('Lolicon API 取图失败（HTTP %s）', status, exc_info=True)
+            if status == 429:
+                return JsonResponse({'ok': False, 'error': 'rate_limited'}, status=429)
+            return JsonResponse({'ok': False, 'error': 'lolicon unavailable'}, status=502)
+        pool = _normalise_pool(payload.get('data') or [])
+        if not pool:
+            return JsonResponse({'ok': False, 'error': 'lolicon unavailable'}, status=502)
+        cache.set(pool_key, pool, BACKGROUND_POOL_SECONDS)
+
+    recent = cache.get(recent_key) or []
+    fresh = [item for item in pool if item['pid'] not in recent] or pool
+    fresh.sort(key=_distance_to_1080p)
+    pick = random.choice(fresh[:5])   # 在离 1920x1080 最近的前五张里随机挑，不再每次都同一张
+    cache.set(recent_key, (recent + [pick['pid']])[-BACKGROUND_RECENT_KEEP:], BACKGROUND_POOL_SECONDS)
+
+    return JsonResponse({'ok': True, 'url': pick['url'], 'width': pick['width'], 'height': pick['height']})
 
 
 class ProjectListView(ListView):
     """全部项目；首页只放前三个。"""
-
     model = Project
     template_name = 'projects/project_list.html'
     context_object_name = 'projects'

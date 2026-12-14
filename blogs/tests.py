@@ -1,6 +1,8 @@
 from unittest.mock import patch
 
+import requests
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
@@ -87,33 +89,63 @@ class BlogAccessTests(TestCase):
 
 
 class BackgroundApiTests(TestCase):
-    """Lolicon 图源的服务端代理：拿到图给前端地址，上游挂了返回 502 让前端换源。"""
+    """Lolicon 图源的服务端代理：图池缓存、轮换不重复、尺寸回退与限流处理。"""
 
+    def setUp(self):
+        cache.clear()
+
+    @staticmethod
+    def _item(pid, width, height):
+        return {'pid': pid, 'width': width, 'height': height, 'urls': {
+            'original': 'https://i.pixiv.re/%s.jpg' % pid,
+            'regular': 'https://i.pixiv.re/%s_r.jpg' % pid,
+        }}
+
+    @override_settings(BACKGROUND_TAGS=[])
     @patch('blogs.views.lolicon_api.fetch')
-    def test_returns_regular_image_url(self, fetch):
-        fetch.return_value = {'error': '', 'data': [{'urls': {'regular': 'https://i.pixiv.re/a.jpg'}}]}
+    def test_returns_1080p_candidate_and_passes_expected_params(self, fetch):
+        fetch.return_value = {'data': [self._item(1, 1920, 1080)]}
         response = self.client.get(reverse('blogs:random_bg'))
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {'ok': True, 'url': 'https://i.pixiv.re/a.jpg'})
+        self.assertEqual(response.json(), {'ok': True, 'url': 'https://i.pixiv.re/1.jpg', 'width': 1920, 'height': 1080})
         fetch.assert_called_once_with(num=20, r18=0, size=['regular', 'original'], excludeAI='true', aspectRatio='gte1.777lte1.778')
 
     @override_settings(BACKGROUND_TAGS=['風景', 'blue_sky|sky'])
     @patch('blogs.views.lolicon_api.fetch')
     def test_tags_from_settings_are_passed_through(self, fetch):
-        fetch.return_value = {'data': [{'urls': {'regular': 'https://i.pixiv.re/b.jpg'}}]}
+        fetch.return_value = {'data': [self._item(2, 1920, 1080)]}
         self.assertEqual(self.client.get(reverse('blogs:random_bg')).status_code, 200)
         fetch.assert_called_once_with(tags=['風景', 'blue_sky|sky'], num=20, r18=0, size=['regular', 'original'], excludeAI='true', aspectRatio='gte1.777lte1.778')
 
     @patch('blogs.views.lolicon_api.fetch')
-    def test_picks_candidate_closest_to_1080p(self, fetch):
-        fetch.return_value = {'data': [
-            {'width': 1280, 'height': 720, 'urls': {'original': 'https://i.pixiv.re/small.jpg'}},
-            {'width': 1920, 'height': 1080, 'urls': {'original': 'https://i.pixiv.re/hd.jpg'}},
-            {'width': 3840, 'height': 2160, 'urls': {'original': 'https://i.pixiv.re/4k.jpg'}},
-        ]}
+    def test_pool_is_cached_so_upstream_is_asked_once(self, fetch):
+        fetch.return_value = {'data': [self._item(3, 1920, 1080), self._item(4, 2048, 1152)]}
+        for _ in range(3):
+            self.client.get(reverse('blogs:random_bg'))
+        self.assertEqual(fetch.call_count, 1)
+
+    @patch('blogs.views.lolicon_api.fetch')
+    def test_rotates_through_pool_without_repeating(self, fetch):
+        fetch.return_value = {'data': [self._item(11, 1920, 1080), self._item(12, 1920, 1080), self._item(13, 1920, 1080)]}
+        seen = [self.client.get(reverse('blogs:random_bg')).json()['url'] for _ in range(3)]
+        self.assertEqual(sorted(seen), ['https://i.pixiv.re/11.jpg', 'https://i.pixiv.re/12.jpg', 'https://i.pixiv.re/13.jpg'])
+
+    @patch('blogs.views.lolicon_api.fetch')
+    def test_oversized_original_falls_back_to_regular_1200(self, fetch):
+        fetch.return_value = {'data': [self._item(21, 4000, 2250)]}
         payload = self.client.get(reverse('blogs:random_bg')).json()
-        self.assertEqual(payload['url'], 'https://i.pixiv.re/hd.jpg')
-        self.assertEqual((payload['width'], payload['height']), (1920, 1080))
+        self.assertEqual(payload['url'], 'https://i.pixiv.re/21_r.jpg')
+        self.assertEqual((payload['width'], payload['height']), (1200, 675))
+
+    @patch('blogs.views.lolicon_api.fetch')
+    def test_rate_limit_gives_429(self, fetch):
+        refused = requests.HTTPError('429 Too Many Requests')
+        refused.response = requests.Response()
+        refused.response.status_code = 429
+        fetch.side_effect = refused
+        response = self.client.get(reverse('blogs:random_bg'))
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(response.json()['error'], 'rate_limited')
 
     @patch('blogs.views.lolicon_api.fetch', side_effect=RuntimeError('boom'))
     def test_upstream_error_gives_502(self, fetch):
@@ -124,7 +156,6 @@ class BackgroundApiTests(TestCase):
     @patch('blogs.views.lolicon_api.fetch', return_value={'error': '', 'data': []})
     def test_empty_result_gives_502(self, fetch):
         self.assertEqual(self.client.get(reverse('blogs:random_bg')).status_code, 502)
-
 
 class AccountFlowTests(TestCase):
     """注册与个人设置：注册即登录，设置页只有本人能进。"""

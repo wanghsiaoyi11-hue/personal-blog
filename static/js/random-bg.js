@@ -28,7 +28,11 @@
       pick: function (signal) {
         return fetch(API + '?t=' + Date.now(), { headers: { Accept: 'application/json' }, signal: signal })
           .then(function (res) {
-            if (!res.ok) throw new Error('lolicon http ' + res.status);
+            if (!res.ok) {
+              var err = new Error('lolicon http ' + res.status);
+              err.fatal = (res.status === 429);   // 被限流就别再重试，越试越糟
+              throw err;
+            }
             return res.json();
           })
           .then(function (data) {
@@ -81,6 +85,25 @@
     liveTimers.forEach(window.clearTimeout);
     liveImages = [];
     liveTimers = [];
+  }
+
+  // 站内跳页（首页 / 项目 / 文章 …）沿用同一张背景，不再重新请求；F5 刷新或首次打开才换新的。
+  var STORE_KEY = 'bg-photo';
+
+  function readStored() {
+    try {
+      var raw = window.sessionStorage.getItem(STORE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) { return null; }
+  }
+
+  function remember(src) {
+    try { window.sessionStorage.setItem(STORE_KEY, JSON.stringify({ url: src })); } catch (e) {}
+  }
+
+  function apply(src) {
+    layer.style.backgroundImage = 'url("' + src + '")';
+    layer.classList.add('is-ready');
   }
 
   function setLoading(state) {
@@ -153,11 +176,17 @@
         if (myRun !== runId || finished) return;
         finished = true;
         cancelRun();
-        layer.style.backgroundImage = 'url("' + src + '")';
-        layer.classList.add('is-ready');
+        apply(src);
+        remember(src);
         setLoading(false);
-      }, function () {
+      }, function (err) {
         if (myRun !== runId || finished) return;
+        if (err && err.fatal) {          // 上游限流（429）：这一轮到此为止，保留当前背景
+          finished = true;
+          cancelRun();
+          setLoading(false);
+          return;
+        }
         failed += 1;
         if (failed < launched) return;      // 还有并行的没出结果，等它
         if (launched < MAX_ATTEMPTS) {
@@ -188,5 +217,18 @@
     });
   }
 
-  start();
+  // 判断这次是「刷新」还是「站内跳页 / 前进后退」：只有刷新（或没有存图）才重新抽。
+  var navType = 'navigate';
+  try {
+    var entries = window.performance.getEntriesByType('navigation');
+    if (entries && entries.length) navType = entries[0].type;
+  } catch (e) {}
+
+  var stored = readStored();
+  if (stored && stored.url && navType !== 'reload') {
+    apply(stored.url);
+    setLoading(false);   // 复用旧图时也要把「换一张背景」按钮露出来
+  } else {
+    start();
+  }
 })();
