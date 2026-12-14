@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block title %}无权编辑{% endblock %}
+{% block content %}
+  <div class="forbidden-card">
+    <h1>这篇文章不能由你编辑</h1>
+    <p>《{{ post.title }}》的作者是 {{ post.owner.first_name|default:post.owner.username }}，只有作者本人可以修改。</p>
+    <div class="form-actions form-actions-center">
+      <a class="btn btn-primary" href="{{ post.get_absolute_url }}">返回文章</a>
+      <a class="btn btn-ghost" href="{% url 'blogs:home' %}">回到首页</a>
+    </div>
+  </div>
+{% endblock %}

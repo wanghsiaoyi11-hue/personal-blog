@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+{% block content %}
+  <section class="hero" aria-labelledby="hero-name">
+    <span class="hero-initial" aria-hidden="true">{{ profile.initial }}</span>
+    <h1 class="hero-name" id="hero-name">{{ profile.name }}</h1>
+    <p class="hero-tagline">{{ profile.tagline }}</p>
+    <div class="hero-bio">
+      {% for paragraph in profile.bio %}<p>{{ paragraph }}</p>{% endfor %}
+    </div>
+    <ul class="focus-list" aria-label="关注方向">
+      {% for item in profile.focus %}<li>{{ item }}</li>{% endfor %}
+    </ul>
+    <p class="hero-location">{{ profile.location }}</p>
+  </section>
+
+  <section class="posts-section" aria-labelledby="posts-heading">
+    <div class="section-head">
+      <h2 id="posts-heading">文章</h2>
+    </div>
+    <ol class="post-list">
+      {% for post in posts %}
+        <li>
+          <article class="post-card">
+            <a class="post-link" href="{{ post.get_absolute_url }}">
+              <time datetime="{{ post.date_added|date:'Y-m-d' }}">{{ post.date_added|date:'Y年n月j日' }}</time>
+              <h3>{{ post.title }}</h3>
+              <p class="post-excerpt">{{ post.excerpt }}</p>
+              <p class="post-meta">作者：{{ post.owner.first_name|default:post.owner.username }}</p>
+            </a>
+          </article>
+        </li>
+      {% empty %}
+        <li class="empty-note">还没有文章，先从写一篇开始吧。</li>
+      {% endfor %}
+    </ol>
+  </section>
+
+  <section class="projects-section" aria-labelledby="projects-heading">
+    <div class="section-head">
+      <h2 id="projects-heading">项目</h2>
+      <a class="section-more" href="{% url 'blogs:projects' %}">全部 {{ project_total }} 个 →</a>
+    </div>
+    <div class="project-grid">
+      {% for project in featured_projects %}
+        <article class="project-card accent-{{ project.accent }}">
+          <div class="project-top">
+            <span class="project-initial" aria-hidden="true">{{ project.initial }}</span>
+            <span class="status-badge status-{{ project.status }}">{{ project.get_status_display }}</span>
+          </div>
+          <h3>{{ project.title }}</h3>
+          <p class="project-subtitle">{{ project.subtitle }}</p>
+          <ul class="tech-list" aria-label="技术栈">
+            {% for tech in project.tech_list %}<li>{{ tech }}</li>{% endfor %}
+          </ul>
+        </article>
+      {% empty %}
+        <p class="empty-note">暂无项目。</p>
+      {% endfor %}
+    </div>
+  </section>
+{% endblock %}

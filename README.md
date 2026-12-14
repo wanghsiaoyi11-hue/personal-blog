@@ -1,0 +1,98 @@
+# 个人博客 · Blog
+
+Python Programming · Project 3 的个人博客实现：首页介绍作者并列出全部文章，游客可读全部内容，
+登录用户可以写文章、编辑自己的文章；另外带一个后台可维护的**项目展示位**，用来陈列后续作品。
+
+界面语言为中文，配色清淡偏暖；不使用任何外链资源（字体、图标、图片全部本地或系统内置），离线打开即可完整呈现。
+
+## 作业要求与实现的对应关系
+
+| 作业要求 | 实现位置 |
+| --- | --- |
+| 首页自我介绍（名字、写什么） | `Blog/settings.py` 的 `SITE_PROFILE` → `blogs/context_processors.py` → `templates/blogs/home.html` |
+| 按日期列出全部文章（标题 + 日期） | `blogs/views.py::HomeView`，模型 `Meta.ordering = ["-date_added", "-id"]` |
+| 全文容易找到 | `blogs:post_detail` 文章详情页 |
+| 起始两篇文章（超级用户 + 后台添加） | `python manage.py seed_demo`；也可在 `/admin/` 手动添加 |
+| 项目名 Blog、应用 blogs | `Blog/`（settings 包）+ `blogs/`（应用） |
+| 模型 BlogPost：title / text / date_added / owner | `blogs/models.py` |
+| 新建表单：保存时把 owner 设为当前用户 | `blogs/views.py::PostCreateView.form_valid` |
+| 编辑表单：载入原值并更新同一条记录 | `blogs/views.py::PostUpdateView`（`UpdateView` 直接更新原对象） |
+| 游客可读、游客不能写、作者可改、他人被拒绝 | `blogs/views.py::PostUpdateView.test_func` + `blogs/tests.py` 四条用例 |
+| 提交 GitHub 仓库 + PDF 报告 | 见文末「提交清单」 |
+
+## 目录结构
+
+```
+personal-blog/
+├─ Blog/                  # 项目配置（settings / 根路由）
+├─ blogs/                 # 博客应用
+│  ├─ models.py           # BlogPost（文章）、Project（项目展示）
+│  ├─ forms.py            # 新建/编辑共用的 BlogPostForm
+│  ├─ views.py            # 首页、详情、新建、编辑、项目页
+│  ├─ urls.py             # 应用路由（命名空间 blogs）
+│  ├─ admin.py            # 后台注册
+│  ├─ context_processors.py  # 把署名信息注入所有模板
+│  ├─ management/commands/seed_demo.py  # 一键生成演示数据
+│  └─ tests.py            # 访问规则与展示位的自动化用例
+├─ templates/             # 全部页面模板
+├─ static/css/style.css   # 主题样式（暖色系）
+├─ requirements.txt
+└─ manage.py
+```
+
+## 本地运行
+
+```bash
+cd personal-blog
+python -m venv .venv                 # 需要 Python 3.12+（Django 6.x）
+.venv\Scripts\activate               # macOS / Linux: source .venv/bin/activate
+pip install -r requirements.txt
+python manage.py migrate
+python manage.py seed_demo           # 可选：超级用户 + 两个账号 + 两篇文章 + 项目数据
+python manage.py runserver
+```
+
+浏览器打开 <http://127.0.0.1:8000/>。
+
+`seed_demo` 可以重复执行，不会产生重复数据；如果想从零开始，删掉 `db.sqlite3` 再 `migrate` 即可。
+
+## 演示账号
+
+| 账号 | 密码 | 用途 |
+| --- | --- | --- |
+| `admin` | `admin12345` | 超级用户，进 `/admin/` 写文章、维护项目展示位 |
+| `mina` | `blogpass123` | 作者账号，发布并编辑自己的文章 |
+| `kai` | `blogpass123` | 另一个登录账号，用来验证「不能改别人的文章」 |
+
+## 权限验证（对应 PPT 第 4 页的四行）
+
+1. **游客**：退出登录，首页与任意文章都能读；点「写文章」会跳到登录页（带 `?next=`，登录后回到原地址）。
+2. **游客**：直接访问 `/post/new/` 或 `/post/<id>/edit/`，一律 302 到登录页。
+3. **mina**：登录后发布一篇文章，再编辑它的标题，同一篇文章显示新标题，数据库里不会多出一条。
+4. **kai**：登录后打开 mina 那篇文章的编辑地址，得到 403 说明页，POST 提交的修改同样被拒绝，原文不变。
+
+第 4 条的关键在校验时机：`UserPassesTestMixin.dispatch` 在表单处理之前就比对 `post.owner` 与 `request.user`，
+不匹配的请求进不到 `form_valid`。
+
+自动化版本：
+
+```bash
+python manage.py test -v 2
+```
+
+## 项目展示位
+
+- 数据来自 `Project` 模型：项目名、一句话简介、详细说明、技术栈、卡片配色、状态、仓库/在线地址、是否在首页展示、排序。
+- 登录 `/admin/` → 「项目」→ 新增即可；勾选「在首页展示」并填一个较小的排序数字，它就会出现在首页展示条。
+- 首页最多展示 3 个项目，`/projects/` 展示全部（按排序号）。
+- 卡片配色五选一：暖沙 / 陶土 / 鼠尾草 / 雾蓝 / 琥珀。
+
+## 修改署名
+
+打开 `Blog/settings.py`，改文件末尾的 `SITE_PROFILE`：`name`、`tagline`、`bio`（每段一个字符串）、`focus`、`location`。
+改完刷新页面即可，不需要改任何模板。
+
+## 提交清单（PPT 第 5 页）
+
+- [ ] GitHub 仓库：包含 Django 源码、`requirements.txt` 和这份 README
+- [ ] PDF 报告：页面流程说明 + 个人贡献 + 网站证据截图（公开首页、作者保存的修改、他人编辑被拒绝）

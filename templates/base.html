@@ -1,0 +1,55 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="zh-hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>{% block title %}{{ profile.name }}{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body>
+  <header class="site-header">
+    <nav class="nav container" aria-label="主导航">
+      <a class="brand" href="{% url 'blogs:home' %}">{{ profile.name }}</a>
+      <ul class="nav-links">
+        <li><a href="{% url 'blogs:home' %}"{% if request.resolver_match.url_name == 'home' %} aria-current="page"{% endif %}>首页</a></li>
+        <li><a href="{% url 'blogs:projects' %}"{% if request.resolver_match.url_name == 'projects' %} aria-current="page"{% endif %}>项目</a></li>
+        <li><a href="{% url 'blogs:post_new' %}"{% if request.resolver_match.url_name == 'post_new' %} aria-current="page"{% endif %}>写文章</a></li>
+        {% if request.user.is_authenticated %}
+          <li class="nav-user">{{ request.user.username }}</li>
+          <li>
+            <form class="logout-form" method="post" action="{% url 'logout' %}">
+              {% csrf_token %}
+              <button type="submit">退出</button>
+            </form>
+          </li>
+        {% else %}
+          <li><a href="{% url 'login' %}">登录</a></li>
+        {% endif %}
+      </ul>
+    </nav>
+  </header>
+
+  {% if messages %}
+    <div class="container">
+      <div class="messages" aria-live="polite">
+        {% for message in messages %}
+          <div class="message message-{{ message.tags }}">{{ message }}</div>
+        {% endfor %}
+      </div>
+    </div>
+  {% endif %}
+
+  <main class="main container">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>{{ profile.name }} · {{ profile.location }}</span>
+      <span>{{ profile.tagline }}</span>
+    </div>
+  </footer>
+</body>
+</html>
