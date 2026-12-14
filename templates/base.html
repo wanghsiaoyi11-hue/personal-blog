@@ -7,6 +7,14 @@
   <meta name="color-scheme" content="light">
   <title>{% block title %}{{ profile.name }}{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'css/style.css' %}">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('site-theme');
+        if (t && t !== 'warm') document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {}
+    })();
+  </script>
 </head>
 <body>
   <div class="bg-photo" id="bgPhoto" aria-hidden="true"></div>
@@ -50,6 +58,13 @@
   <footer class="site-footer">
     <div class="container footer-inner">
       <span>{{ profile.tagline }}</span>
+      <div class="theme-switch" role="group" aria-label="页面色调">
+        <span class="theme-switch-label">色调</span>
+        <button type="button" class="theme-chip" data-theme-set="warm" aria-pressed="true">暖白</button>
+        <button type="button" class="theme-chip" data-theme-set="cool" aria-pressed="false">冷白</button>
+        <button type="button" class="theme-chip" data-theme-set="blue" aria-pressed="false">淡蓝</button>
+        <button type="button" class="theme-chip" data-theme-set="dark" aria-pressed="false">夜间</button>
+      </div>
     </div>
   </footer>
 
@@ -57,5 +72,6 @@
 
   <script src="{% static 'js/project-modal.js' %}" defer></script>
   <script src="{% static 'js/random-bg.js' %}" defer></script>
+  <script src="{% static 'js/theme.js' %}" defer></script>
 </body>
 </html>

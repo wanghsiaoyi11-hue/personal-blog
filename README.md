@@ -89,11 +89,18 @@ python manage.py test -v 2
 - 卡片配色五选一：暖沙 / 陶土 / 鼠尾草 / 雾蓝 / 琥珀。
 - GitHub 链接填在后台的「仓库地址」字段，留空时弹窗会提示「链接稍后补上」。
 
+## 色调开关
+
+- 页脚有「色调」四个开关：暖白（默认）/ 冷白 / 淡蓝 / 夜间；点选立即生效，存在 localStorage，刷新和跳页都保持。
+- 四套色板在 `static/css/style.css` 顶部：`:root` 是暖白，`[data-theme="cool"|"blue"|"dark"]` 是另外三套，每套只定义二十来个变量。
+- 边框、悬停底色、遮罩、投影这些不重复写，用 `color-mix()` 从主色推导（`:root` 里「由上面推导」那一段），所以换色只要改色值。
+- 想加第五套：复制一个 `[data-theme="xxx"]` 块改名改色值，再在 `base.html` 页脚加一个 `<button class="theme-chip" data-theme-set="xxx">`，`theme.js` 会自动接管，不用改脚本。
+
 ## 随机背景
 
 - 每次打开页面会向 dmoe 的随机图接口（`https://www.dmoe.cc/random.php`）取一张图，加载完成后淡入，盖一层暖色薄纱只当纹理；右下角「换一张背景」可以手动换。
 - 图是外链：断网或接口失败时自动回落到原来的纯暖色底，不会出现空白，按钮也不会卡在禁用状态（15 秒超时兜底）。
-- 调浓淡：`static/css/style.css` 里 `:root` 的 `--veil-top` / `--veil-bottom`，数字越大图越淡（现在是 0.9 / 0.96）。
+- 调浓淡：`static/css/style.css` 里每套色调各自的 `--veil-top` / `--veil-bottom`，数字越大图越淡（暖白现在 0.6，夜间 0.8/0.88，深色底必须更实，否则图会把底色冲白）。
 - 换图源：改 `static/js/random-bg.js` 里的 `ENDPOINT`；它只要求对方直接返回图片。
 - 代价：每次打开页面多下载 0.5–1MB 的图，完全离线时直接跳过。
 
