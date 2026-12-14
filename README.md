@@ -106,12 +106,13 @@ python manage.py test -v 2
 
 ## 随机背景
 
-- 两个图源轮流用：每次打开页面或点右下角「换一张背景」就轮到下一个，某个源失败会自动换另一个。
-  - **Lolicon API**（`https://api.lolicon.app/setu/v2`）：服务端代取，接口是 `GET /api/background/`（`blogs/views.py::random_background`，用 PyPI 的 `lolicon-api` 包，已写进 `requirements.txt`）。浏览器直连带 `Origin` 的请求会被它 403，所以必须走服务端。
-  - **dmoe**（`https://www.dmoe.cc/random.php`）：浏览器直接取 JPEG。
+- 图源开关在 `static/js/random-bg.js` 顶部的 `ENABLED_SOURCES`，现在是 `['lolicon']`：**只用 Lolicon，dmoe 已隔离**（代码还在 `sources` 里，不参与轮换；想恢复双源轮换改成 `['lolicon', 'dmoe']` 即可，每次加载或点右下角「换一张背景」轮到下一个，失败自动换另一个）。
+  - **Lolicon API**（`https://api.lolicon.app/setu/v2`）：服务端代取，接口是 `GET /api/background/`（`blogs/views.py::random_background`，用 PyPI 的 `lolicon-api` 包，已写进 `requirements.txt`）。浏览器直连带 `Origin` 的请求会被它 403，所以必须走服务端。请求参数：`r18=0`、`excludeAI=true`、`aspectRatio=gte1.777lte1.778`（16:9）、`num=20`、`size=[regular, original]`；拿到一批候选后挑 `width/height` 最接近 1920×1080 的那张，返回它的原图地址（所以多半就是 1920×1080）。
+  - **dmoe**（`https://www.dmoe.cc/random.php`）：浏览器直接取 JPEG，样本基本都是 1920×1080 或 2048×1152。
+- 比例：只接受 **16:9（约 1920×1080）**。Lolicon 那边用 `aspectRatio` 在服务端筛；dmoe 没有比例参数，由浏览器预加载后检查 `naturalWidth / naturalHeight`（容差 ±0.015），不合格就当作这个源失败。显示层是 `position: fixed; inset: -8px; background-size: cover; background-position: center`，所以 1920×1080、1366×768、2560×1440 的屏幕都能铺满；屏幕不是 16:9 时居中裁切，不拉伸。
 - 标签过滤留了位置：`Blog/settings.py` 的 `BACKGROUND_TAGS`（默认 `[]` 不限制）。规则照 Lolicon 文档：列表项之间是 AND（最多 3 项），同一项里用 `|` 表示 OR，例如 `['風景', 'blue_sky|sky']`；填了之后 `/api/background/` 会带 `tag=` 去取。
-- 内容提醒：Lolicon 只过滤了 `r18=0` 和 `excludeAI`，实际抽到的图仍可能是泳装或擦边题材。要更干净就用 `BACKGROUND_TAGS` 收窄题材，或者把 `static/js/random-bg.js` 里 `sources` 的顺序调整成只用 dmoe。
-- 加载完成才淡入，盖一层暖色薄纱只当纹理；两个图源都失败时回落到纯暖色底，按钮不会卡在禁用状态（每个源 20 秒超时）。
+- 内容提醒：Lolicon 只过滤了 `r18=0` 和 `excludeAI`，实际抽到的图仍可能是泳装或擦边题材（测试时就抽到过）。要更干净就用 `BACKGROUND_TAGS` 收窄题材，或者把 `ENABLED_SOURCES` 改回 `['dmoe']` / `['lolicon', 'dmoe']`。
+- 加载完成才淡入，盖一层暖色薄纱只当纹理；拿不到图时回落到纯暖色底，按钮不会卡在禁用状态（每次尝试 20 秒超时，失败会再试一次——只有一个源时就是同源重抽）。
 - 调浓淡：`static/css/style.css` 里每套色调各自的 `--veil-top` / `--veil-bottom`，数字越大图越淡（暖白现在 0.6，夜间 0.8/0.88，深色底必须更实，否则图会把底色冲白）。
 - 代价：每次打开页面多下载 0.5–1MB 的图，完全离线时直接跳过。
 

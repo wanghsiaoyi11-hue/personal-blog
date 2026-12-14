@@ -95,14 +95,25 @@ class BackgroundApiTests(TestCase):
         response = self.client.get(reverse('blogs:random_bg'))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {'ok': True, 'url': 'https://i.pixiv.re/a.jpg'})
-        fetch.assert_called_once_with(num=1, r18=0, size='regular', excludeAI='true')
+        fetch.assert_called_once_with(num=20, r18=0, size=['regular', 'original'], excludeAI='true', aspectRatio='gte1.777lte1.778')
 
     @override_settings(BACKGROUND_TAGS=['風景', 'blue_sky|sky'])
     @patch('blogs.views.lolicon_api.fetch')
     def test_tags_from_settings_are_passed_through(self, fetch):
         fetch.return_value = {'data': [{'urls': {'regular': 'https://i.pixiv.re/b.jpg'}}]}
         self.assertEqual(self.client.get(reverse('blogs:random_bg')).status_code, 200)
-        fetch.assert_called_once_with(tags=['風景', 'blue_sky|sky'], num=1, r18=0, size='regular', excludeAI='true')
+        fetch.assert_called_once_with(tags=['風景', 'blue_sky|sky'], num=20, r18=0, size=['regular', 'original'], excludeAI='true', aspectRatio='gte1.777lte1.778')
+
+    @patch('blogs.views.lolicon_api.fetch')
+    def test_picks_candidate_closest_to_1080p(self, fetch):
+        fetch.return_value = {'data': [
+            {'width': 1280, 'height': 720, 'urls': {'original': 'https://i.pixiv.re/small.jpg'}},
+            {'width': 1920, 'height': 1080, 'urls': {'original': 'https://i.pixiv.re/hd.jpg'}},
+            {'width': 3840, 'height': 2160, 'urls': {'original': 'https://i.pixiv.re/4k.jpg'}},
+        ]}
+        payload = self.client.get(reverse('blogs:random_bg')).json()
+        self.assertEqual(payload['url'], 'https://i.pixiv.re/hd.jpg')
+        self.assertEqual((payload['width'], payload['height']), (1920, 1080))
 
     @patch('blogs.views.lolicon_api.fetch', side_effect=RuntimeError('boom'))
     def test_upstream_error_gives_502(self, fetch):

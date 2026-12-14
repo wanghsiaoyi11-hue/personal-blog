@@ -123,24 +123,48 @@ class SettingsView(LoginRequiredMixin, TemplateView):
         return context
 
 
+# 背景图统一要 16:9（约 1920x1080）：先用 aspectRatio 筛掉其他比例，再从一批候选里挑最接近 1920x1080 的那张。
+BACKGROUND_SIZE = (1920, 1080)
+BACKGROUND_ASPECT = 'gte1.777lte1.778'   # 16:9，比值四舍五入到三位小数，写法见 Lolicon 文档 aspectRatio
+
+
+def _distance_to_1080p(item):
+    width = item.get('width') or 0
+    height = item.get('height') or 0
+    return abs(width - BACKGROUND_SIZE[0]) + abs(height - BACKGROUND_SIZE[1])
+
+
 @require_GET
 def random_background(request):
     """随机背景的 Lolicon 图源：服务端代取，因为浏览器直连带 Origin 的请求会被它 403。"""
     # 标签过滤在 Blog/settings.py 的 BACKGROUND_TAGS 里留了位置，空列表就不传 tag。
     tags = [tag for tag in getattr(settings, 'BACKGROUND_TAGS', []) if tag]
-    params = {'num': 1, 'r18': 0, 'size': 'regular', 'excludeAI': 'true'}
+    params = {
+        'num': 20,
+        'r18': 0,
+        'size': ['regular', 'original'],
+        'excludeAI': 'true',
+        'aspectRatio': BACKGROUND_ASPECT,
+    }
     if tags:
         params['tags'] = tags
+    best, url = None, ''
     try:
         payload = lolicon_api.fetch(**params) or {}
-        items = payload.get('data') or []
-        url = items[0]['urls']['regular'] if items else ''
+        items = [item for item in (payload.get('data') or []) if item.get('urls')]
+        best = min(items, key=_distance_to_1080p) if items else None
+        if best:
+            # 原图地址：选中的正好是 1920x1080 时拿到的就是 1920x1080，其余候选也都在 16:9 上
+            url = best['urls'].get('original') or best['urls'].get('regular') or ''
     except Exception:
         logger.warning('Lolicon API 取图失败', exc_info=True)
-        url = ''
+        best, url = None, ''
     if not url:
         return JsonResponse({'ok': False, 'error': 'lolicon unavailable'}, status=502)
-    return JsonResponse({'ok': True, 'url': url})
+    data = {'ok': True, 'url': url}
+    if best.get('width') and best.get('height'):
+        data['width'], data['height'] = best['width'], best['height']
+    return JsonResponse(data)
 
 
 class ProjectListView(ListView):
