@@ -63,6 +63,7 @@ PROJECTS = [
         'description': '项目三的完整实现：文章模型、后台管理、新建与编辑表单、作者权限校验，'
                        '以及这一套清淡偏暖的排版。',
         'tech': 'Django、SQLite、HTML/CSS',
+        'repo_url': 'https://github.com/wanghsiaoyi11-hue/personal-blog',
         'accent': Project.ACCENT_SAND,
         'status': Project.STATUS_DONE,
         'sort_order': 1,
@@ -73,6 +74,7 @@ PROJECTS = [
         'description': '把字符切分、反切表索引和候选排序串成一条流水线，表用哈希存储，'
                        '查询从线性查找降到常数级。',
         'tech': 'Python、哈希表、文本处理',
+        'repo_url': 'https://github.com/wanghsiaoyi11-hue/middle-chinese',
         'accent': Project.ACCENT_SAGE,
         'status': Project.STATUS_DONE,
         'sort_order': 2,

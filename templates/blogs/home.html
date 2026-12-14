@@ -52,7 +52,9 @@
           <ul class="tech-list" aria-label="技术栈">
             {% for tech in project.tech_list %}<li>{{ tech }}</li>{% endfor %}
           </ul>
+          <button type="button" class="card-open" data-modal="project-{{ project.pk }}" aria-label="查看《{{ project.title }}》详情"></button>
         </article>
+        {% include 'includes/project_modal.html' %}
       {% empty %}
         <p class="empty-note">暂无项目。</p>
       {% endfor %}

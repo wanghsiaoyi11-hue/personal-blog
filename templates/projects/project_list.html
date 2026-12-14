@@ -18,14 +18,10 @@
         <ul class="tech-list" aria-label="技术栈">
           {% for tech in project.tech_list %}<li>{{ tech }}</li>{% endfor %}
         </ul>
-        {% if project.repo_url or project.live_url %}
-          <div class="project-links">
-            {% if project.repo_url %}<a href="{{ project.repo_url }}" rel="noopener noreferrer">仓库</a>{% endif %}
-            {% if project.live_url %}<a href="{{ project.live_url }}" rel="noopener noreferrer">在线地址</a>{% endif %}
-          </div>
-        {% endif %}
         <time class="project-date" datetime="{{ project.date_added|date:'Y-m-d' }}">加入于 {{ project.date_added|date:'Y年n月' }}</time>
+        <button type="button" class="card-open" data-modal="project-{{ project.pk }}" aria-label="查看《{{ project.title }}》详情"></button>
       </article>
+      {% include 'includes/project_modal.html' %}
     {% empty %}
       <p class="empty-note">暂无项目。</p>
     {% endfor %}

@@ -1,0 +1,28 @@
+<dialog class="project-modal" id="project-{{ project.pk }}" aria-labelledby="project-title-{{ project.pk }}">
+  <div class="modal-inner">
+    <div class="modal-head">
+      <span class="project-initial" aria-hidden="true">{{ project.initial }}</span>
+      <h2 id="project-title-{{ project.pk }}">{{ project.title }}</h2>
+      <span class="status-badge status-{{ project.status }}">{{ project.get_status_display }}</span>
+    </div>
+    <p class="modal-sub">{{ project.subtitle }}</p>
+    {% if project.description %}<p class="modal-body">{{ project.description }}</p>{% endif %}
+    <ul class="tech-list" aria-label="技术栈">
+      {% for tech in project.tech_list %}<li>{{ tech }}</li>{% endfor %}
+    </ul>
+    <div class="modal-actions">
+      {% if project.repo_url %}
+        <a class="btn btn-primary" href="{{ project.repo_url }}" target="_blank" rel="noopener noreferrer">在 GitHub 查看</a>
+      {% endif %}
+      {% if project.live_url %}
+        <a class="btn btn-ghost" href="{{ project.live_url }}" target="_blank" rel="noopener noreferrer">在线地址</a>
+      {% endif %}
+      <button type="button" class="btn btn-ghost modal-close" data-close>关闭</button>
+    </div>
+    {% if project.repo_url %}
+      <p class="modal-note modal-url">{{ project.repo_url }}</p>
+    {% else %}
+      <p class="modal-note">这个项目还没有公开仓库，链接稍后补上。</p>
+    {% endif %}
+  </div>
+</dialog>

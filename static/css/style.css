@@ -223,6 +223,8 @@ a:hover { color: var(--accent-deep); }
 .project-grid-list { grid-template-columns: repeat(2, 1fr); }
 
 .project-card {
+  position: relative;
+  cursor: pointer;
   border: 1px solid var(--line);
   border-radius: 18px;
   padding: 22px 22px 20px;
@@ -291,9 +293,44 @@ a:hover { color: var(--accent-deep); }
   padding: 2px 10px;
 }
 
-.project-links { display: flex; gap: 14px; margin-top: 2px; }
-.project-links a { font-size: 0.92rem; }
 .project-date { color: var(--muted); font-size: 0.8rem; }
+
+/* 整张卡片作为打开弹窗的按钮，视觉仍由卡片本身承担 */
+.card-open {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+.card-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+/* ---------- 项目详情弹窗 ---------- */
+.project-modal {
+  width: min(560px, calc(100% - 32px));
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 24px 64px rgba(59, 52, 44, 0.2);
+  font-family: var(--sans);
+}
+.project-modal::backdrop { background: rgba(59, 52, 44, 0.4); }
+.modal-inner { display: flex; flex-direction: column; gap: 14px; padding: 26px 26px 22px; text-align: left; }
+.modal-head { display: flex; align-items: center; gap: 12px; }
+.modal-head h2 { font-size: 1.3rem; }
+.modal-head .status-badge { margin-left: auto; }
+.modal-sub { color: var(--muted); font-size: 0.95rem; margin: 0; }
+.modal-body { color: var(--ink); font-size: 0.96rem; margin: 0; white-space: pre-line; }
+.modal-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 4px; }
+.modal-close { margin-left: auto; }
+.modal-note { color: var(--muted); font-size: 0.86rem; margin: 0; }
+.modal-url { word-break: break-all; }
 
 /* ---------- 文章详情 ---------- */
 .post-detail { max-width: 720px; margin: 0 auto; }
@@ -442,7 +479,7 @@ a:hover { color: var(--accent-deep); }
   font-size: 0.9rem;
   background: var(--bg);
 }
-.footer-inner { display: flex; justify-content: space-between; gap: 8px 24px; flex-wrap: wrap; }
+.footer-inner { display: flex; justify-content: center; gap: 8px 24px; flex-wrap: wrap; text-align: center; }
 
 /* ---------- 移动端 ---------- */
 @media (max-width: 719px) {
@@ -462,4 +499,7 @@ a:hover { color: var(--accent-deep); }
   .post-form, .auth-card { padding: 24px 20px; }
   .forbidden-card { padding: 36px 24px; }
   .footer-inner { flex-direction: column; }
+  .modal-inner { padding: 20px 18px 18px; }
+  .modal-head h2 { font-size: 1.16rem; }
+  .modal-close { margin-left: 0; }
 }
