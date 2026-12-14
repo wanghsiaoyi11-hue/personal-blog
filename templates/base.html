@@ -9,6 +9,8 @@
   <link rel="stylesheet" href="{% static 'css/style.css' %}">
 </head>
 <body>
+  <div class="bg-photo" id="bgPhoto" aria-hidden="true"></div>
+
   <header class="site-header">
     <nav class="nav container" aria-label="主导航">
       <a class="brand" href="{% url 'blogs:home' %}">{{ profile.name }}</a>
@@ -51,6 +53,9 @@
     </div>
   </footer>
 
+  <button type="button" class="bg-shuffle" id="bgShuffle" aria-label="换一张背景图" hidden>换一张背景</button>
+
   <script src="{% static 'js/project-modal.js' %}" defer></script>
+  <script src="{% static 'js/random-bg.js' %}" defer></script>
 </body>
 </html>

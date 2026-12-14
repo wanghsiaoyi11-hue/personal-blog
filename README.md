@@ -89,6 +89,14 @@ python manage.py test -v 2
 - 卡片配色五选一：暖沙 / 陶土 / 鼠尾草 / 雾蓝 / 琥珀。
 - GitHub 链接填在后台的「仓库地址」字段，留空时弹窗会提示「链接稍后补上」。
 
+## 随机背景
+
+- 每次打开页面会向 dmoe 的随机图接口（`https://www.dmoe.cc/random.php`）取一张图，加载完成后淡入，盖一层暖色薄纱只当纹理；右下角「换一张背景」可以手动换。
+- 图是外链：断网或接口失败时自动回落到原来的纯暖色底，不会出现空白，按钮也不会卡在禁用状态（15 秒超时兜底）。
+- 调浓淡：`static/css/style.css` 里 `:root` 的 `--veil-top` / `--veil-bottom`，数字越大图越淡（现在是 0.9 / 0.96）。
+- 换图源：改 `static/js/random-bg.js` 里的 `ENDPOINT`；它只要求对方直接返回图片。
+- 代价：每次打开页面多下载 0.5–1MB 的图，完全离线时直接跳过。
+
 ## 修改署名
 
 打开 `Blog/settings.py`，改文件末尾的 `SITE_PROFILE`：`name`（站名兼显示名）、`tagline`、`bio`（每段一个字符串）、`focus`，以及可选的 `location`（不填就不显示地点）。
