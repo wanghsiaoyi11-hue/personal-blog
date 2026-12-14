@@ -2,20 +2,31 @@
 //   lolicon —— 服务端 /api/background/ 代取 api.lolicon.app 的图（浏览器直连带 Origin 会被 403）
 //   dmoe    —— 浏览器直接取 https://www.dmoe.cc/random.php 的 JPEG（目前隔离，不参与）
 // 只接受 16:9（约 1920x1080）的图：比例不对就当作没拿到。
-// 拿不到时用下一个启用的源再试一次；都失败就保留当前背景（第一次就失败则保持纯暖色底），按钮始终会恢复可点。
+//
+// 加载策略（让慢图、死图不挡路，也不怕连点）：
+//   1) 失败快判：接口出错 / 图片 onerror / 比例不对 → 立刻判失败，马上抽下一张；
+//   2) 抢答：一张图 HEDGE_AFTER 毫秒还没好，就并行再抽一张，谁先成功显示谁，其余取消；
+//   3) 一轮最多 MAX_ATTEMPTS 张，都失败就保留当前背景（首次失败则是纯暖色底）；
+//   4) 加载中再点「换一张背景」= 取消这一轮、重新抽；连点按 CLICK_DEBOUNCE 防抖合并成一次；
+//      每一轮有独立的 runId，旧一轮迟到的结果一律丢弃，不会把新图盖掉。
 (function () {
   var layer = document.getElementById('bgPhoto');
   var shuffle = document.getElementById('bgShuffle');
   if (!layer) return;
 
-  var TIMEOUT = 20000;
+  var HEDGE_AFTER = 3500;    // 超过这么久还没好，就并行再抽一张
+  var MAX_ATTEMPTS = 3;      // 一轮加载最多抽几张
+  var PICK_TIMEOUT = 6000;   // 等服务端给地址最多等这么久
+  var IMAGE_TIMEOUT = 15000; // 单张图最多等这么久
+  var CLICK_DEBOUNCE = 250;  // 连点合并窗口
   var API = '/api/background/';
   var DMOE = 'https://www.dmoe.cc/random.php';
+
   var sources = [
     {
       name: 'lolicon',
-      pick: function () {
-        return fetch(API + '?t=' + Date.now(), { headers: { Accept: 'application/json' } })
+      pick: function (signal) {
+        return fetch(API + '?t=' + Date.now(), { headers: { Accept: 'application/json' }, signal: signal })
           .then(function (res) {
             if (!res.ok) throw new Error('lolicon http ' + res.status);
             return res.json();
@@ -40,70 +51,142 @@
   var active = sources.filter(function (s) { return ENABLED_SOURCES.indexOf(s.name) !== -1; });
   if (!active.length) return;
 
-  var cursor = 0;
-  var busy = false;
-
-  function setBusy(state) {
-    busy = state;
-    if (shuffle) {
-      shuffle.disabled = state;
-      shuffle.hidden = false;
-    }
-  }
-
-  function withTimeout(promise, ms) {
-    return new Promise(function (resolve, reject) {
-      var timer = window.setTimeout(function () { reject(new Error('timeout')); }, ms);
-      promise.then(
-        function (value) { window.clearTimeout(timer); resolve(value); },
-        function (err) { window.clearTimeout(timer); reject(err); }
-      );
-    });
-  }
-
   // 16:9 的目标比例与容差：1920x1080、2048x1152、1280x720 都落在容差内。
   var TARGET_RATIO = 16 / 9;
   var RATIO_TOLERANCE = 0.015;
 
-  function preload(src) {
+  var cursor = 0;
+  var runId = 0;          // 当前轮次代号：只有这一轮的结果才允许上屏
+  var liveImages = [];    // 本轮还在加载的 Image（取消时 abort）
+  var liveTimers = [];    // 本轮还在计时的定时器
+  var clickTimer = null;
+
+  function timer(fn, ms) {
+    var id = window.setTimeout(fn, ms);
+    liveTimers.push(id);
+    return id;
+  }
+
+  function dropTimer(id) {
+    window.clearTimeout(id);
+    var at = liveTimers.indexOf(id);
+    if (at !== -1) liveTimers.splice(at, 1);
+  }
+
+  function cancelRun() {
+    liveImages.forEach(function (img) {
+      img.onload = img.onerror = null;
+      img.src = '';
+    });
+    liveTimers.forEach(window.clearTimeout);
+    liveImages = [];
+    liveTimers = [];
+  }
+
+  function setLoading(state) {
+    if (!shuffle) return;
+    shuffle.hidden = false;
+    shuffle.classList.toggle('is-loading', state);
+    shuffle.setAttribute('aria-busy', state ? 'true' : 'false');
+  }
+
+  // 抽一次：向图源要地址并预加载；接口出错、图片 onerror、超时、比例不对都会 reject。
+  function drawOnce(source) {
     return new Promise(function (resolve, reject) {
-      var probe = new Image();
-      probe.decoding = 'async';
-      probe.onload = function () {
-        var ratio = probe.naturalHeight ? probe.naturalWidth / probe.naturalHeight : 0;
-        if (Math.abs(ratio - TARGET_RATIO) > RATIO_TOLERANCE) {
-          reject(new Error('ratio ' + ratio.toFixed(3) + ' is not 16:9'));
-          return;
-        }
-        resolve(probe.src);
-      };
-      probe.onerror = function () { reject(new Error('image failed')); };
-      probe.src = src;
+      var controller = typeof AbortController === 'function' ? new AbortController() : null;
+      var pickTimer = timer(function () {
+        if (controller) controller.abort();
+        reject(new Error('pick timeout'));
+      }, PICK_TIMEOUT);
+
+      source.pick(controller ? controller.signal : undefined).then(function (url) {
+        dropTimer(pickTimer);
+
+        var probe = new Image();
+        probe.decoding = 'async';
+        liveImages.push(probe);
+
+        var imgTimer = timer(function () {
+          probe.onload = probe.onerror = null;
+          probe.src = '';
+          reject(new Error('image timeout'));
+        }, IMAGE_TIMEOUT);
+
+        probe.onload = function () {
+          dropTimer(imgTimer);
+          var ratio = probe.naturalHeight ? probe.naturalWidth / probe.naturalHeight : 0;
+          if (Math.abs(ratio - TARGET_RATIO) > RATIO_TOLERANCE) {
+            reject(new Error('ratio ' + ratio.toFixed(3) + ' is not 16:9'));
+            return;
+          }
+          resolve(probe.src);
+        };
+        probe.onerror = function () {
+          dropTimer(imgTimer);
+          reject(new Error('image failed'));
+        };
+        probe.src = url;
+      }, function (err) {
+        dropTimer(pickTimer);
+        reject(err);
+      });
     });
   }
 
-  function attempt(index) {
-    var source = active[index % active.length];
-    return withTimeout(source.pick().then(preload), TIMEOUT);
-  }
+  function start() {
+    runId += 1;
+    var myRun = runId;
+    cancelRun();
+    setLoading(true);
 
-  function load() {
-    if (busy) return;
-    setBusy(true);
-    var start = cursor;
-    cursor += 1;
+    var launched = 0;   // 本轮已发起的尝试数
+    var failed = 0;     // 本轮已失败的尝试数
+    var finished = false;
 
-    attempt(start)
-      .catch(function () { return attempt(start + 1); })
-      .then(function (src) {
-        if (!src) return;
+    function launch() {
+      if (myRun !== runId || finished || launched >= MAX_ATTEMPTS) return;
+      launched += 1;
+      var source = active[cursor % active.length];
+      cursor += 1;
+
+      drawOnce(source).then(function (src) {
+        if (myRun !== runId || finished) return;
+        finished = true;
+        cancelRun();
         layer.style.backgroundImage = 'url("' + src + '")';
         layer.classList.add('is-ready');
-      })
-      .catch(function () { /* 两次都没拿到（图挂了或比例不对）：保持现状 */ })
-      .then(function () { setBusy(false); });
+        setLoading(false);
+      }, function () {
+        if (myRun !== runId || finished) return;
+        failed += 1;
+        if (failed < launched) return;      // 还有并行的没出结果，等它
+        if (launched < MAX_ATTEMPTS) {
+          launch();                         // 已发起的都失败了 → 立刻再抽一张
+        } else {
+          finished = true;                  // 抽满都失败：保持现状
+          cancelRun();
+          setLoading(false);
+        }
+      });
+
+      // 抢答：到点还没成功，就并行再抽一张（受 MAX_ATTEMPTS 限制）
+      timer(function () {
+        if (myRun === runId && !finished) launch();
+      }, HEDGE_AFTER);
+    }
+
+    launch();
   }
 
-  load();
-  if (shuffle) shuffle.addEventListener('click', load);
+  if (shuffle) {
+    shuffle.addEventListener('click', function () {
+      if (clickTimer) window.clearTimeout(clickTimer);
+      clickTimer = window.setTimeout(function () {
+        clickTimer = null;
+        start();
+      }, CLICK_DEBOUNCE);
+    });
+  }
+
+  start();
 })();

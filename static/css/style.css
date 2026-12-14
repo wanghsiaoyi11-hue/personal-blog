@@ -218,7 +218,7 @@ a:hover { color: var(--accent-deep); }
   transition: color 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
 }
 .bg-shuffle:hover { color: var(--accent); border-color: var(--accent-line); transform: translateY(-1px); }
-.bg-shuffle[disabled] { opacity: 0.55; cursor: progress; transform: none; }
+.bg-shuffle.is-loading { opacity: 0.65; cursor: progress; transform: none; }
 
 /* ---------- 导航 ---------- */
 .site-header {
