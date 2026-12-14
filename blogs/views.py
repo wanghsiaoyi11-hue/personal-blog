@@ -1,12 +1,20 @@
+import logging
+
+import lolicon_api
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
+from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse_lazy
+from django.views.decorators.http import require_GET
 from django.views.generic import CreateView, DetailView, ListView, TemplateView, UpdateView
 
 from .forms import BlogPostForm, SignUpForm
 from .models import BlogPost, Project
+
+logger = logging.getLogger(__name__)
 
 
 class HomeView(ListView):
@@ -113,6 +121,26 @@ class SettingsView(LoginRequiredMixin, TemplateView):
         context = super().get_context_data(**kwargs)
         context['my_posts'] = self.request.user.blog_posts.all()[:10]
         return context
+
+
+@require_GET
+def random_background(request):
+    """随机背景的 Lolicon 图源：服务端代取，因为浏览器直连带 Origin 的请求会被它 403。"""
+    # 标签过滤在 Blog/settings.py 的 BACKGROUND_TAGS 里留了位置，空列表就不传 tag。
+    tags = [tag for tag in getattr(settings, 'BACKGROUND_TAGS', []) if tag]
+    params = {'num': 1, 'r18': 0, 'size': 'regular', 'excludeAI': 'true'}
+    if tags:
+        params['tags'] = tags
+    try:
+        payload = lolicon_api.fetch(**params) or {}
+        items = payload.get('data') or []
+        url = items[0]['urls']['regular'] if items else ''
+    except Exception:
+        logger.warning('Lolicon API 取图失败', exc_info=True)
+        url = ''
+    if not url:
+        return JsonResponse({'ok': False, 'error': 'lolicon unavailable'}, status=502)
+    return JsonResponse({'ok': True, 'url': url})
 
 
 class ProjectListView(ListView):

@@ -109,3 +109,11 @@ SITE_PROFILE = {
     ],
     'focus': ['Django', 'Python', '数据结构', '读书笔记'],
 }
+
+
+# 随机背景里 Lolicon 图源的标签过滤，留空 = 不限制（只受 r18=0 与 excludeAI 约束）。
+# 规则（照 api.lolicon.app/setu/v2 的 tag）：列表里每项之间是 AND（最多 3 项），
+# 同一项里用 | 表示 OR（最多 20 个），不区分大小写。例：
+#   BACKGROUND_TAGS = ['風景']                  # 只要带“風景/背景”类标签的
+#   BACKGROUND_TAGS = ['風景', 'blue_sky|sky']  # 既要有风景，又要有蓝天
+BACKGROUND_TAGS = []

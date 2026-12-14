@@ -1,1 +1,2 @@
 Django==6.1.4
+lolicon-api==1.0.0

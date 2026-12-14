@@ -1,5 +1,7 @@
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from .models import BlogPost, Project
@@ -82,6 +84,35 @@ class BlogAccessTests(TestCase):
         self.assertEqual(response.status_code, 403)
         self.post.refresh_from_db()
         self.assertEqual(self.post.title, '周末的整理')
+
+
+class BackgroundApiTests(TestCase):
+    """Lolicon 图源的服务端代理：拿到图给前端地址，上游挂了返回 502 让前端换源。"""
+
+    @patch('blogs.views.lolicon_api.fetch')
+    def test_returns_regular_image_url(self, fetch):
+        fetch.return_value = {'error': '', 'data': [{'urls': {'regular': 'https://i.pixiv.re/a.jpg'}}]}
+        response = self.client.get(reverse('blogs:random_bg'))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {'ok': True, 'url': 'https://i.pixiv.re/a.jpg'})
+        fetch.assert_called_once_with(num=1, r18=0, size='regular', excludeAI='true')
+
+    @override_settings(BACKGROUND_TAGS=['風景', 'blue_sky|sky'])
+    @patch('blogs.views.lolicon_api.fetch')
+    def test_tags_from_settings_are_passed_through(self, fetch):
+        fetch.return_value = {'data': [{'urls': {'regular': 'https://i.pixiv.re/b.jpg'}}]}
+        self.assertEqual(self.client.get(reverse('blogs:random_bg')).status_code, 200)
+        fetch.assert_called_once_with(tags=['風景', 'blue_sky|sky'], num=1, r18=0, size='regular', excludeAI='true')
+
+    @patch('blogs.views.lolicon_api.fetch', side_effect=RuntimeError('boom'))
+    def test_upstream_error_gives_502(self, fetch):
+        response = self.client.get(reverse('blogs:random_bg'))
+        self.assertEqual(response.status_code, 502)
+        self.assertFalse(response.json()['ok'])
+
+    @patch('blogs.views.lolicon_api.fetch', return_value={'error': '', 'data': []})
+    def test_empty_result_gives_502(self, fetch):
+        self.assertEqual(self.client.get(reverse('blogs:random_bg')).status_code, 502)
 
 
 class AccountFlowTests(TestCase):

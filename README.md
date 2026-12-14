@@ -102,14 +102,17 @@ python manage.py test -v 2
 - 登录后在 `/accounts/settings/` 的个人设置页里有「色调」四个开关：暖白（默认）/ 冷白 / 淡蓝 / 夜间；点选立即生效，存在 localStorage，刷新和跳页都保持（换账号或退出也不会丢，它记在这台浏览器上）。
 - 四套色板在 `static/css/style.css` 顶部：`:root` 是暖白，`[data-theme="cool"|"blue"|"dark"]` 是另外三套，每套只定义二十来个变量。
 - 边框、悬停底色、遮罩、投影这些不重复写，用 `color-mix()` 从主色推导（`:root` 里「由上面推导」那一段），所以换色只要改色值。
-- 想加第五套：复制一个 `[data-theme="xxx"]` 块改名改色值，再在 `base.html` 页脚加一个 `<button class="theme-chip" data-theme-set="xxx">`，`theme.js` 会自动接管，不用改脚本。
+- 想加第五套：复制一个 `[data-theme="xxx"]` 块改名改色值，再在 `templates/blogs/settings.html` 的色调开关里加一个 `<button class="theme-chip" data-theme-set="xxx">`，`theme.js` 会自动接管，不用改脚本。
 
 ## 随机背景
 
-- 每次打开页面会向 dmoe 的随机图接口（`https://www.dmoe.cc/random.php`）取一张图，加载完成后淡入，盖一层暖色薄纱只当纹理；右下角「换一张背景」可以手动换。
-- 图是外链：断网或接口失败时自动回落到原来的纯暖色底，不会出现空白，按钮也不会卡在禁用状态（15 秒超时兜底）。
+- 两个图源轮流用：每次打开页面或点右下角「换一张背景」就轮到下一个，某个源失败会自动换另一个。
+  - **Lolicon API**（`https://api.lolicon.app/setu/v2`）：服务端代取，接口是 `GET /api/background/`（`blogs/views.py::random_background`，用 PyPI 的 `lolicon-api` 包，已写进 `requirements.txt`）。浏览器直连带 `Origin` 的请求会被它 403，所以必须走服务端。
+  - **dmoe**（`https://www.dmoe.cc/random.php`）：浏览器直接取 JPEG。
+- 标签过滤留了位置：`Blog/settings.py` 的 `BACKGROUND_TAGS`（默认 `[]` 不限制）。规则照 Lolicon 文档：列表项之间是 AND（最多 3 项），同一项里用 `|` 表示 OR，例如 `['風景', 'blue_sky|sky']`；填了之后 `/api/background/` 会带 `tag=` 去取。
+- 内容提醒：Lolicon 只过滤了 `r18=0` 和 `excludeAI`，实际抽到的图仍可能是泳装或擦边题材。要更干净就用 `BACKGROUND_TAGS` 收窄题材，或者把 `static/js/random-bg.js` 里 `sources` 的顺序调整成只用 dmoe。
+- 加载完成才淡入，盖一层暖色薄纱只当纹理；两个图源都失败时回落到纯暖色底，按钮不会卡在禁用状态（每个源 20 秒超时）。
 - 调浓淡：`static/css/style.css` 里每套色调各自的 `--veil-top` / `--veil-bottom`，数字越大图越淡（暖白现在 0.6，夜间 0.8/0.88，深色底必须更实，否则图会把底色冲白）。
-- 换图源：改 `static/js/random-bg.js` 里的 `ENDPOINT`；它只要求对方直接返回图片。
 - 代价：每次打开页面多下载 0.5–1MB 的图，完全离线时直接跳过。
 
 ## 修改署名
